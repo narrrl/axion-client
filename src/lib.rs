@@ -38,7 +38,7 @@ mod identity;
 mod server;
 mod session;
 
-pub use identity::{API, ModulusKey, PRODUCT, ServerIdentity};
+pub use identity::{API, ModulusKey, PRODUCT, Pinned, ServerIdentity};
 pub use server::Server;
 pub use session::{
     AxionSession, Capabilities, EventStream, SearchIndexInfo, SearchIndexes, VolumeEventNotice,

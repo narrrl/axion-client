@@ -5,7 +5,7 @@ use proton_sdk::ProtonError;
 use proton_sdk::config::ProtonClientConfiguration;
 use proton_sdk::crypto::PublicKey;
 use proton_sdk::http::get_unauthenticated;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::server::Server;
 use crate::{Error, Result};
@@ -78,6 +78,61 @@ impl ModulusKey {
     /// Uppercase hex, as `gpg` and `psh modulus key --fingerprint` print it.
     pub fn fingerprint(&self) -> &str {
         &self.fingerprint
+    }
+}
+
+/// What an app keeps with a session on an Axion server: enough to resume it
+/// offline, and the modulus key it trusted on first use.
+///
+/// [`encode`](Self::encode) gives a string to store as it is; later sign-ins
+/// pass [`fingerprint`](Self::fingerprint) to [`ServerIdentity::configure`]
+/// so a changed key is refused.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pinned {
+    /// The server's base URL.
+    pub server: String,
+    /// The armored key the server's own SRP modulus is signed with, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modulus_key: Option<String>,
+    /// Where the server serves public links.
+    pub public_link_base: String,
+}
+
+impl Pinned {
+    pub fn encode(&self) -> String {
+        serde_json::to_string(self).expect("plain strings serialize")
+    }
+
+    pub fn decode(saved: &str) -> Result<Self> {
+        let pinned: Self = serde_json::from_str(saved)
+            .map_err(|e| Error::Invalid(format!("saved server: {e}")))?;
+        Server::parse(&pinned.server)?
+            .ok_or_else(|| Error::InvalidServer("a saved Axion server is Proton's".into()))?;
+        if let Some(key) = &pinned.modulus_key {
+            ModulusKey::from_armored(key)?;
+        }
+        Ok(pinned)
+    }
+
+    /// The fingerprint of the pinned modulus key.
+    pub fn fingerprint(&self) -> Option<String> {
+        self.modulus_key
+            .as_deref()
+            .and_then(|key| ModulusKey::from_armored(key).ok())
+            .map(|key| key.fingerprint().to_owned())
+    }
+
+    /// The SDK configuration for this server, built from `base` without
+    /// contacting it, as [`ServerIdentity::configure`] would.
+    pub fn configure(&self, base: ProtonClientConfiguration) -> Result<ProtonClientConfiguration> {
+        let server = Server::parse(&self.server)?
+            .ok_or_else(|| Error::InvalidServer("a saved Axion server is Proton's".into()))?;
+        let mut config = base.with_base_url(server.base_url());
+        config.verification_base = None;
+        if let Some(key) = &self.modulus_key {
+            config = config.with_trusted_modulus_key(key);
+        }
+        Ok(config)
     }
 }
 
@@ -217,6 +272,19 @@ impl ServerIdentity {
         }
         Ok(config)
     }
+
+    /// What to keep with the session after the first successful sign-in,
+    /// to reach this server again without asking it: see [`Pinned`].
+    pub fn pinned(&self) -> Pinned {
+        Pinned {
+            server: self.server.base_url().to_owned(),
+            modulus_key: self
+                .modulus_key
+                .as_ref()
+                .map(|key| key.armored().to_owned()),
+            public_link_base: self.public_link_base().to_owned(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -280,5 +348,36 @@ mod tests {
             identity.configure(config, Some("ABCDEF")),
             Err(Error::ModulusKeyChanged { served: None, .. })
         ));
+    }
+
+    #[test]
+    fn a_pin_round_trips_and_configures_offline() {
+        let identity = ServerIdentity {
+            server: server(),
+            version: "1".into(),
+            name: "Home".into(),
+            modulus_key: None,
+            public_link_base: "https://nas.example".into(),
+        };
+        let pinned = identity.pinned();
+        let decoded = Pinned::decode(&pinned.encode()).unwrap();
+        assert_eq!(decoded, pinned);
+        assert_eq!(decoded.fingerprint(), None);
+        let config = decoded
+            .configure(ProtonClientConfiguration::new("external-drive-test@1.0.0"))
+            .unwrap();
+        assert_eq!(config.base_url, server().base_url());
+        assert!(config.verification_base.is_none());
+    }
+
+    #[test]
+    fn a_pin_on_proton_or_garbage_is_refused() {
+        let proton = Pinned {
+            server: "https://drive-api.proton.me/".into(),
+            modulus_key: None,
+            public_link_base: "https://drive.proton.me".into(),
+        };
+        assert!(Pinned::decode(&proton.encode()).is_err());
+        assert!(Pinned::decode("{").is_err());
     }
 }
