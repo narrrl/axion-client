@@ -1,0 +1,32 @@
+[package]
+name = "axion-client"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT"
+description = "Client for Axion's own API (/axion/v1): server identity, SRP modulus-key pinning, event push and search indexes, on top of a proton-sdk session"
+repository = "https://github.com/narrrl/axion-client"
+readme = "README.md"
+keywords = ["axion", "self-hosted", "drive", "e2ee"]
+categories = ["api-bindings"]
+
+[dependencies]
+proton-sdk = "0.15.1"
+base64 = "0.22"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "webpki-roots", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+tracing = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
