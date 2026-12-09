@@ -31,6 +31,14 @@ cargo feature.
   `ProtonClientConfiguration`: the server's base URL, its modulus key
   trusted, and no human-verification page (Axion has none, and its
   challenge tokens must never go to Proton's).
+- **`connect`** and **`resume`** are sign-in and session restore in one
+  call each, the same in every app: `connect` probes, checks the key pinned
+  earlier and returns the `Pinned` to save with the session; `resume`
+  rebuilds the configuration offline from that `Pinned`, and refuses one
+  saved for another server.
+- **`Pins`** remembers each server's pin across sign-outs, so a later
+  sign-in is still checked against the first key.
+- **`Error::user_message`** is the sentence a sign-in screen shows.
 - **`AxionSession`** carries the calls a signed-in session makes: event push
   (`axion/v1/events/stream`) and search-index sync.
 
@@ -41,9 +49,20 @@ accept only a modulus signed by Proton's key. An Axion server may generate its
 own modulus and sign it with its own key, which it publishes in
 `axion/v1/server`.
 
-That key is **trusted on first use**: store
-`identity.modulus_key().map(|k| k.fingerprint())` with the session after the
-first sign-in and pass it to `configure` from then on. A server that later
+That key is **trusted on first use**. Keep a `Pins` book, pass
+`pins.get(&server)` to `connect`, and `pins.remember(connection.pinned)`
+after the sign-in:
+
+```rust
+let server = axion_client::Server::parse(address)?.expect("Proton otherwise");
+let connection = axion_client::connect(&server, base, pins.get(&server)).await?;
+// sign in with connection.config, then:
+pins.remember(connection.pinned.clone());
+save(session, connection.pinned.encode(), pins.encode());
+// later, offline:
+let resumed = axion_client::resume(&server, base, Some(&saved_pin))?;
+```
+ A server that later
 presents another key, or none, fails with `Error::ModulusKeyChanged`. Operators
 print the fingerprint with `psh modulus key --fingerprint`, so a careful user
 can compare it before the first sign-in.
