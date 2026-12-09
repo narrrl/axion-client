@@ -34,10 +34,12 @@
 //! # Ok(()) }
 //! ```
 
+mod connect;
 mod identity;
 mod server;
 mod session;
 
+pub use connect::{Connection, Pins, Resumed, connect, resume};
 pub use identity::{API, ModulusKey, PRODUCT, Pinned, ServerIdentity};
 pub use server::Server;
 pub use session::{
@@ -65,6 +67,9 @@ pub enum Error {
         pinned: String,
         served: Option<String>,
     },
+    /// A saved session's pin is for another server than the session's.
+    #[error("the saved pin is for another server")]
+    PinMismatch,
     /// The API call failed; see the SDK error.
     #[error(transparent)]
     Proton(#[from] proton_sdk::ProtonError),

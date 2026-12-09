@@ -84,6 +84,22 @@ impl Server {
         &self.0[..end]
     }
 
+    /// The port requests go to: the one in the address, else 443 for
+    /// `https://` and 80 for `http://`.
+    pub fn port(&self) -> u16 {
+        let authority = self.origin().split("://").nth(1).unwrap_or_default();
+        let after_host = match authority.strip_prefix('[') {
+            Some(v6) => v6.split_once(']').map_or("", |(_, rest)| rest),
+            None => authority.split_once(':').map_or("", |(_, port)| port),
+        };
+        let port = after_host.strip_prefix(':').unwrap_or(after_host);
+        port.parse().unwrap_or(if self.0.starts_with("http://") {
+            80
+        } else {
+            443
+        })
+    }
+
     /// The host, without scheme, port or path.
     pub fn host(&self) -> &str {
         let authority = self.origin().split("://").nth(1).unwrap_or_default();
@@ -118,6 +134,16 @@ impl fmt::Display for Server {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ports_come_from_the_address_or_the_scheme() {
+        let port = |url: &str| Server::parse(url).unwrap().unwrap().port();
+        assert_eq!(port("https://nas.example/"), 443);
+        assert_eq!(port("http://nas.example/"), 80);
+        assert_eq!(port("http://nas.example:8080/api"), 8080);
+        assert_eq!(port("https://[::1]:9443/"), 9443);
+        assert_eq!(port("http://[fd00::2]/"), 80);
+    }
 
     fn parsed(input: &str) -> Option<String> {
         Server::parse(input)

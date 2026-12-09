@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.2] — 2026-12-09
+
+The sign-in and resume every app had written for itself, written once.
+
+- `connect(server, base, earlier)`: probe, check the key pinned earlier for
+  the same server, and return the configuration, the `Pinned` to save and
+  the server's name.
+- `resume(server, base, saved)`: rebuild a session's configuration offline.
+  A session saved before pins resumes without an extra key; a pin for
+  another server is refused with the new `Error::PinMismatch`.
+- `Pins`: each server's pin, kept across sign-outs. A pin without a key
+  never replaces one with a key.
+- `Error::user_message`: one sentence per error, for sign-in screens.
+- `Server::port`.
+
 ## [0.1.1] — 2026-12-08
 
 - `Pinned` (`ServerIdentity::pinned`): what an app keeps with a session on
