@@ -40,7 +40,8 @@ cargo feature.
   sign-in is still checked against the first key.
 - **`Error::user_message`** is the sentence a sign-in screen shows.
 - **`AxionSession`** carries the calls a signed-in session makes: event push
-  (`axion/v1/events/stream`) and search-index sync.
+  (`axion/v1/events/stream`), search-index sync, and hidden albums
+  (`hidden_albums`, `set_album_hidden`).
 
 ## Trust: the SRP modulus key
 
