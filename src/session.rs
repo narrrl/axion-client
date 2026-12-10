@@ -1,4 +1,5 @@
-//! Axion's own calls on a signed-in session: event push and search indexes.
+//! Axion's own calls on a signed-in session: event push, search indexes and
+//! hidden albums.
 
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -22,6 +23,7 @@ pub mod features {
     pub const EVENTS_STREAM: &str = "events-stream";
     pub const SIGNUP: &str = "signup";
     pub const MAIL: &str = "mail";
+    pub const HIDDEN_ALBUMS: &str = "hidden-albums";
 }
 
 /// `axion/v1/capabilities` as the server describes itself.
@@ -101,6 +103,34 @@ struct PutSearchIndexRequest {
 struct PutSearchIndexResponse {
     #[serde(rename = "Index")]
     index: SearchIndexInfo,
+}
+
+/// A hidden album, as `axion/v1/photos/volumes/{volume}/albums/hidden`
+/// lists it (the server's `AlbumSummary`, upstream `AlbumResponseDto`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct HiddenAlbum {
+    #[serde(rename = "VolumeID")]
+    pub volume_id: String,
+    #[serde(rename = "LinkID")]
+    pub link_id: String,
+    #[serde(rename = "PhotoCount", default)]
+    pub photo_count: i64,
+}
+
+#[derive(Debug, Deserialize)]
+struct HiddenAlbumsPage {
+    #[serde(rename = "Albums")]
+    albums: Vec<HiddenAlbum>,
+    #[serde(rename = "AnchorID", default)]
+    anchor_id: Option<String>,
+    #[serde(rename = "More", default)]
+    more: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct AlbumHiddenRequest {
+    #[serde(rename = "Hidden")]
+    hidden: bool,
 }
 
 /// A watched volume has new events: pull
@@ -226,6 +256,46 @@ impl AxionSession {
             None => self.path(&format!("search-indexes/{name}")),
         };
         let _: serde_json::Value = self.http.delete(&path).await?;
+        Ok(())
+    }
+
+    // ---- Hidden albums -------------------------------------------------------
+
+    /// Every hidden album of photos volume `volume`. Proton's own listings
+    /// leave them out, so this is the only way to find them; their photos
+    /// are read through Proton's calls by ID as usual.
+    pub async fn hidden_albums(&self, volume: &str) -> Result<Vec<HiddenAlbum>> {
+        let mut albums = Vec::new();
+        let mut anchor: Option<String> = None;
+        loop {
+            let mut path = self.path(&format!("photos/volumes/{volume}/albums/hidden"));
+            if let Some(anchor) = &anchor {
+                path.push_str(&format!("?AnchorID={anchor}"));
+            }
+            let page: HiddenAlbumsPage = self.http.get(&path).await?;
+            albums.extend(page.albums);
+            match page.anchor_id {
+                Some(next) if page.more && anchor.as_ref() != Some(&next) => anchor = Some(next),
+                _ => return Ok(albums),
+            }
+        }
+    }
+
+    /// Hide album `album` of photos volume `volume`, or show it again.
+    ///
+    /// The server moves its photos out of the timeline and out of albums
+    /// that are not hidden; showing puts them back in the timeline. Setting
+    /// the value the album already has does nothing, so a retry is safe. A
+    /// shared album, or one holding a shared photo, is refused until it is
+    /// unshared.
+    pub async fn set_album_hidden(&self, volume: &str, album: &str, hidden: bool) -> Result<()> {
+        let _: serde_json::Value = self
+            .http
+            .put(
+                &self.path(&format!("photos/volumes/{volume}/albums/{album}/hidden")),
+                &AlbumHiddenRequest { hidden },
+            )
+            .await?;
         Ok(())
     }
 
@@ -423,5 +493,26 @@ mod tests {
         .unwrap();
         assert!(old.supports(features::EVENTS_STREAM));
         assert!(!old.supports("drive.tree"));
+    }
+
+    #[test]
+    fn hidden_album_pages_parse() {
+        let page: HiddenAlbumsPage = serde_json::from_str(
+            r#"{"Code":1000,"Albums":[{"Locked":false,"LastActivityTime":1,"PhotoCount":2,"LinkID":"a","VolumeID":"v","ShareID":null,"CoverLinkID":null}],"AnchorID":"a","More":false}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            page.albums,
+            [HiddenAlbum {
+                volume_id: "v".into(),
+                link_id: "a".into(),
+                photo_count: 2
+            }]
+        );
+        assert!(!page.more);
+        assert_eq!(
+            serde_json::to_string(&AlbumHiddenRequest { hidden: true }).unwrap(),
+            r#"{"Hidden":true}"#
+        );
     }
 }

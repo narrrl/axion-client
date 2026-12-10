@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.3] — 2026-12-10
+
+- Hidden albums (`features::HIDDEN_ALBUMS`): `AxionSession::hidden_albums`
+  lists the albums Proton's listings leave out, and
+  `AxionSession::set_album_hidden` hides an album or shows it again.
+
 ## [0.1.2] — 2026-12-09
 
 The sign-in and resume every app had written for itself, written once.

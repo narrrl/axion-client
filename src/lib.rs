@@ -14,7 +14,7 @@
 //!   `ProtonClientConfiguration`: the server's base URL, its SRP modulus key
 //!   (pinned on first use), and no human-verification page.
 //! - [`AxionSession`] carries the calls a signed-in session can make: event
-//!   push and search-index sync.
+//!   push, search-index sync and hidden albums.
 //!
 //! ```no_run
 //! # async fn demo() -> Result<(), axion_client::Error> {
@@ -43,8 +43,8 @@ pub use connect::{Connection, Pins, Resumed, connect, resume};
 pub use identity::{API, ModulusKey, PRODUCT, Pinned, ServerIdentity};
 pub use server::Server;
 pub use session::{
-    AxionSession, Capabilities, EventStream, SearchIndexInfo, SearchIndexes, VolumeEventNotice,
-    features,
+    AxionSession, Capabilities, EventStream, HiddenAlbum, SearchIndexInfo, SearchIndexes,
+    VolumeEventNotice, features,
 };
 
 #[derive(Debug, thiserror::Error)]

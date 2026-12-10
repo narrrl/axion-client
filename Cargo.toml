@@ -1,10 +1,10 @@
 [package]
 name = "axion-client"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT"
-description = "Client for Axion's own API (/axion/v1): server identity, SRP modulus-key pinning, event push and search indexes, on top of a proton-sdk session"
+description = "Client for Axion's own API (/axion/v1): server identity, SRP modulus-key pinning, event push, search indexes and hidden albums, on top of a proton-sdk session"
 repository = "https://github.com/narrrl/axion-client"
 readme = "README.md"
 keywords = ["axion", "self-hosted", "drive", "e2ee"]
