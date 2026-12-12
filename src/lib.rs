@@ -44,7 +44,7 @@ pub use identity::{API, ModulusKey, PRODUCT, Pinned, ServerIdentity};
 pub use server::Server;
 pub use session::{
     AxionSession, Capabilities, EventStream, HiddenAlbum, SearchIndexInfo, SearchIndexes,
-    VolumeEventNotice, features,
+    SkippedPhoto, VolumeEventNotice, features,
 };
 
 #[derive(Debug, thiserror::Error)]
