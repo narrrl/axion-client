@@ -135,6 +135,19 @@ struct AlbumHiddenRequest {
     skip_blocked: bool,
 }
 
+/// `axion/v1/volumes/{volume}/trash/hidden`, in Proton's trash shape.
+#[derive(Debug, Deserialize)]
+struct TrashListing {
+    #[serde(rename = "Trash", default)]
+    trash: Vec<ShareTrash>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ShareTrash {
+    #[serde(rename = "LinkIDs", default)]
+    link_ids: Vec<String>,
+}
+
 #[derive(Debug, Deserialize)]
 struct AlbumHiddenResponse {
     #[serde(rename = "Skipped", default)]
@@ -327,6 +340,26 @@ impl AxionSession {
             )
             .await?;
         Ok(())
+    }
+
+    /// The trashed photos of hidden albums in volume `volume`, as link IDs.
+    /// Proton's trash listing leaves them out. Restore and delete them with
+    /// Proton's calls; a restored one goes back into its hidden album.
+    pub async fn hidden_trash(&self, volume: &str) -> Result<Vec<String>> {
+        const PAGE: usize = 150;
+        let mut links = Vec::new();
+        for page in 0..100 {
+            let path = self.path(&format!(
+                "volumes/{volume}/trash/hidden?Page={page}&PageSize={PAGE}"
+            ));
+            let listing: TrashListing = self.http.get(&path).await?;
+            let count: usize = listing.trash.iter().map(|share| share.link_ids.len()).sum();
+            links.extend(listing.trash.into_iter().flat_map(|share| share.link_ids));
+            if count < PAGE {
+                break;
+            }
+        }
+        Ok(links)
     }
 
     /// Hide album `album` of photos volume `volume`, leaving out photos
@@ -590,5 +623,10 @@ mod tests {
         assert!(reply.skipped[0].is_shared());
         let old: AlbumHiddenResponse = serde_json::from_str(r#"{"Code":1000}"#).unwrap();
         assert!(old.skipped.is_empty());
+        let trash: TrashListing = serde_json::from_str(
+            r#"{"Code":1000,"Trash":[{"ShareID":"s","LinkIDs":["a","b"],"ParentIDs":["p",null]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(trash.trash[0].link_ids, ["a", "b"]);
     }
 }
