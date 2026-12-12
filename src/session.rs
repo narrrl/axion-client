@@ -131,6 +131,33 @@ struct HiddenAlbumsPage {
 struct AlbumHiddenRequest {
     #[serde(rename = "Hidden")]
     hidden: bool,
+    #[serde(rename = "SkipBlocked", skip_serializing_if = "std::ops::Not::not")]
+    skip_blocked: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct AlbumHiddenResponse {
+    #[serde(rename = "Skipped", default)]
+    skipped: Vec<SkippedPhoto>,
+}
+
+/// A photo that [`AxionSession::hide_album_skipping_blocked`] left in the
+/// timeline. It was taken out of the album.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct SkippedPhoto {
+    #[serde(rename = "LinkID")]
+    pub link_id: String,
+    /// `shared`, `name-conflict` or `no-timeline-name`; apps should accept
+    /// others.
+    #[serde(rename = "Reason")]
+    pub reason: String,
+}
+
+impl SkippedPhoto {
+    /// The photo is shared or has a public link.
+    pub fn is_shared(&self) -> bool {
+        self.reason == "shared"
+    }
 }
 
 /// A watched volume has new events: pull
@@ -293,10 +320,41 @@ impl AxionSession {
             .http
             .put(
                 &self.path(&format!("photos/volumes/{volume}/albums/{album}/hidden")),
-                &AlbumHiddenRequest { hidden },
+                &AlbumHiddenRequest {
+                    hidden,
+                    skip_blocked: false,
+                },
             )
             .await?;
         Ok(())
+    }
+
+    /// Hide album `album` of photos volume `volume`, leaving out photos
+    /// that cannot be hidden instead of refusing.
+    ///
+    /// A shared photo, or one that cannot move into the album, is taken out
+    /// of the album and stays in the timeline; those come back here, so the
+    /// app can say so. A shared album is still refused. A server older than
+    /// this request ignores it and answers as [`set_album_hidden`]
+    /// (refusing when a photo blocks), with nothing skipped.
+    ///
+    /// [`set_album_hidden`]: Self::set_album_hidden
+    pub async fn hide_album_skipping_blocked(
+        &self,
+        volume: &str,
+        album: &str,
+    ) -> Result<Vec<SkippedPhoto>> {
+        let reply: AlbumHiddenResponse = self
+            .http
+            .put(
+                &self.path(&format!("photos/volumes/{volume}/albums/{album}/hidden")),
+                &AlbumHiddenRequest {
+                    hidden: true,
+                    skip_blocked: true,
+                },
+            )
+            .await?;
+        Ok(reply.skipped)
     }
 
     // ---- Event push ---------------------------------------------------------
@@ -511,8 +569,26 @@ mod tests {
         );
         assert!(!page.more);
         assert_eq!(
-            serde_json::to_string(&AlbumHiddenRequest { hidden: true }).unwrap(),
+            serde_json::to_string(&AlbumHiddenRequest {
+                hidden: true,
+                skip_blocked: false
+            })
+            .unwrap(),
             r#"{"Hidden":true}"#
         );
+        assert_eq!(
+            serde_json::to_string(&AlbumHiddenRequest {
+                hidden: true,
+                skip_blocked: true
+            })
+            .unwrap(),
+            r#"{"Hidden":true,"SkipBlocked":true}"#
+        );
+        let reply: AlbumHiddenResponse =
+            serde_json::from_str(r#"{"Code":1000,"Skipped":[{"LinkID":"p","Reason":"shared"}]}"#)
+                .unwrap();
+        assert!(reply.skipped[0].is_shared());
+        let old: AlbumHiddenResponse = serde_json::from_str(r#"{"Code":1000}"#).unwrap();
+        assert!(old.skipped.is_empty());
     }
 }
