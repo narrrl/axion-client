@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.4] — 2026-12-12
+
 - `AxionSession::hide_album_skipping_blocked`: hide an album even when some
   of its photos are shared or cannot move. Those stay in the timeline and
   come back as `SkippedPhoto`s.
