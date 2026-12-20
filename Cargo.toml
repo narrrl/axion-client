@@ -1,6 +1,6 @@
 [package]
 name = "axion-client"
-version = "0.1.4"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT"
@@ -11,7 +11,7 @@ keywords = ["axion", "self-hosted", "drive", "e2ee"]
 categories = ["api-bindings"]
 
 [dependencies]
-proton-sdk = "0.15.2"
+proton-sdk = "0.17.0"
 base64 = "0.22"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "webpki-roots", "stream"] }

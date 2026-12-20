@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-20
+
+- Built on proton-sdk 0.17, which moves to rPGP 0.23 and with it to an ml-dsa
+  without GHSA-hcp2-x6j4-29j7, GHSA-5x2r-hc65-25f9 and GHSA-h37v-hp6w-2pp8.
+  The SDK's types are part of this crate's API, so this is a new minor
+  version; no code changed.
+
 ## [0.1.4] — 2026-12-12
 
 - `AxionSession::hide_album_skipping_blocked`: hide an album even when some
