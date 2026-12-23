@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.3.0]
+## [0.3.0] — 2026-12-23
 
 - Built on proton-sdk 0.18, whose types are part of this crate's API.
   `ProtonError::Transport` holds a `TransportError` that dereferences to
