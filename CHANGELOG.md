@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.3.0]
+
+- Built on proton-sdk 0.18, whose types are part of this crate's API.
+  `ProtonError::Transport` holds a `TransportError` that dereferences to
+  `reqwest::Error`, and an error shared between callers keeps its kind.
+- CI builds with `--locked` and checks advisories, licenses, documentation and
+  semver.
+
 ## [0.2.0] — 2026-12-20
 
 - Built on proton-sdk 0.17, which moves to rPGP 0.23 and with it to an ml-dsa
