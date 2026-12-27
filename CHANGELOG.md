@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-27
+
+- Built on proton-sdk 0.20, whose types are part of this crate's API, so this
+  is a new minor version. The SDK now refuses content its author did not sign.
+  No code changed.
+
 ## [0.4.0] — 2026-12-25
 
 - Built on proton-sdk 0.19, whose types are part of this crate's API, so this
